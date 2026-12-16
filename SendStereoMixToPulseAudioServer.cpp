@@ -244,7 +244,7 @@ finish:
 
     NotifyIcon_SetIcon(g_PULSEAUDIOICONGRAY);
     g_working = FALSE;
-    SendMessage(nid.hWnd, WM_COMMAND, IDM_STOPSTREAMING, 0); // Update popup menu
+    PostMessage(nid.hWnd, WM_COMMAND, IDM_STOPSTREAMING, 0); // Update popup menu
 
     return 0;
 }
