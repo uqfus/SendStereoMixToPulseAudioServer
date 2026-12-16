@@ -264,23 +264,15 @@ static INT_PTR CALLBACK DialogBoxProc(HWND hDlg, UINT message, WPARAM wParam, LP
     {
     case WM_INITDIALOG:
         g_hStatsDlg = hDlg;
-        SetDlgItemTextW(hDlg, IDC_STAT_SERVER, g_szServerAddressW); // constant for process lifetime
-        SetTimer(hDlg, IDT_STATS_UPDATE, 300, NULL);
-        SendMessage(hDlg, WM_TIMER, IDT_STATS_UPDATE, 0); // fill fields without waiting 300 ms
+        SetDlgItemTextW(hDlg, IDC_STAT_SERVER, g_szServerAddressW);
+        SetTimer(hDlg, IDT_STATS_UPDATE, 500, NULL);
+        SendMessage(hDlg, WM_TIMER, IDT_STATS_UPDATE, 0); // fill fields without waiting
         return TRUE;
 
     case WM_TIMER:
         if (wParam == IDT_STATS_UPDATE)
         {
-            // "Streaming." / "Idle." - same wording as the tray icon tip
-            LPCWSTR pszStatus = g_working ? L"Streaming." : L"Idle.";
-            WCHAR szPrev[16] = { 0 };
-            if (GetDlgItemTextW(hDlg, IDC_STAT_STATUS, szPrev, _countof(szPrev)) == 0
-                || wcscmp(szPrev, pszStatus) != 0)
-            {
-                SetDlgItemTextW(hDlg, IDC_STAT_STATUS, pszStatus); // touch the control only on change
-            }
-
+            SetDlgItemTextW(hDlg, IDC_STAT_STATUS, g_working ? L"Streaming." : L"Idle.");
             SetDlgItemInt(hDlg, IDC_STAT_DISCONTINUITIES, (UINT)g_discontinuityCounter, FALSE);
             SetDlgItemInt(hDlg, IDC_STAT_SILENCE, (UINT)g_silenceCounter, FALSE);
             SetDlgItemInt(hDlg, IDC_STAT_LATENCY_MAX, (UINT)g_latencyMsMax, FALSE);
