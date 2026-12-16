@@ -24,8 +24,11 @@ HICON g_PULSEAUDIOICON;
 HICON g_PULSEAUDIOICONGRAY;
 NOTIFYICONDATA nid = { 0 };
 #define LATENCYMSBUFSIZE 128
-volatile int latencyMsPos = 0;
-volatile int latencyMsBuf[LATENCYBUFSIZE];
+volatile int latencyMsBufPos = 0;
+volatile int latencyMsBuf[LATENCYMSBUFSIZE];
+volatile int g_discontinuityCounter = 0;
+volatile int g_silenceCounter = 0;
+volatile int g_latencyMsMax = 0;
 
 static BOOL NotifyIcon_SetTipText(CONST WCHAR *format, ...)
 {
@@ -175,12 +178,12 @@ static DWORD WINAPI StreamThread(LPVOID lpParam)
             {
                 if (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)
                 {
-                    // TODO: statistic g_discontinuityCounter
+                    g_discontinuityCounter = g_discontinuityCounter + 1;
                 }
 
                 if (flags & AUDCLNT_BUFFERFLAGS_SILENT)
                 {
-                    // TODO: statistic g_silenceCounter
+                    g_silenceCounter = g_silenceCounter + 1;
                 }
                 else
                 {
@@ -196,8 +199,12 @@ static DWORD WINAPI StreamThread(LPVOID lpParam)
                         if (latency == (pa_usec_t)-1)
                         {
                         } else {
-                            latencyMsPos = (latencyMsPos + 1) % LATENCYMSBUFSIZE;
-                            latencyMsBuf[latencyMsPos] = latency / 1000; // us to ms
+                            latencyMsBufPos = (latencyMsBufPos + 1) % LATENCYMSBUFSIZE;
+                            latencyMsBuf[latencyMsBufPos] = latency / 1000; // us to ms
+                            if (latencyMsBuf[latencyMsBufPos] > g_latencyMsMax)
+                            {
+                                g_latencyMsMax = latencyMsBuf[latencyMsBufPos];
+                            }
                         }
                         UINT32 BufferSize = FramesToRead * WaveCaptureFormat.nBlockAlign;
                         // pa_simple_write - is blocking until all data has been transmitted
