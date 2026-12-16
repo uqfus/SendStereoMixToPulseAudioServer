@@ -5,7 +5,7 @@
 IDI_PULSEAUDIOICON      ICON                    "pulseaudio.ico"
 IDI_PULSEAUDIOICONGRAY  ICON                    "pulseaudiogray.ico"
 
-IDD_STATISTICS DIALOGEX 0, 0, 200, 114
+IDD_STATISTICS DIALOGEX 0, 0, 200, 160
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Statistics"
 FONT 9, "Segoe UI", 400, 0, 0x0
@@ -22,5 +22,9 @@ BEGIN
     RTEXT "",                        IDC_STAT_SILENCE,         105, 72, 88, 8
     LTEXT "Max latency, ms:",        IDC_STATIC,  7, 84,  95, 8
     RTEXT "",                        IDC_STAT_LATENCY_MAX,     105, 84, 88, 8
-    DEFPUSHBUTTON "Close", IDCANCEL, 143, 93, 50, 14
+    LTEXT "Current latency, ms:",    IDC_STATIC,  7, 96,  95, 8
+    RTEXT "",                        IDC_STAT_LATENCY_CURRENT, 105, 96, 88, 8
+    LTEXT "Latency history, ms (128 last packets):", IDC_STATIC, 7, 110, 186, 8
+    CONTROL "", IDC_STAT_GRAPH, "STATIC", SS_BITMAP | WS_BORDER | SS_REALSIZECONTROL, 7, 120, 86, 33
+    DEFPUSHBUTTON "Close", IDCANCEL, 143, 145, 50, 14
 END

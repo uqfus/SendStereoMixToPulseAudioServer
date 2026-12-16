@@ -26,6 +26,8 @@ HICON g_PULSEAUDIOICON;
 HICON g_PULSEAUDIOICONGRAY;
 NOTIFYICONDATA nid = { 0 };
 #define LATENCYMSBUFSIZE 128
+#define BARGRAPH_WIDTH LATENCYMSBUFSIZE // one pixel column per buffered sample
+#define BARGRAPH_HEIGHT 48
 volatile int g_latencyMsBufPos = 0;
 volatile int g_latencyMsBuf[LATENCYMSBUFSIZE];
 volatile int g_transmittedPacketCounter = 0;
@@ -260,6 +262,50 @@ static void Statistics_Reset(void)
     }
 }
 
+// Draws latency history of g_latencyMsBuf into a new BARGRAPH_WIDTH x BARGRAPH_HEIGHT bitmap.
+// Caller owns returned HBITMAP and must DeleteObject() it, the static control does not.
+static HBITMAP Statistics_CreateLatencyBargraph(void)
+{
+    int pos = g_latencyMsBufPos; // snapshot: capture thread advances it while the loop runs
+
+    int scale = g_latencyMsMax; // highest latency fills whole graph height
+    if (scale < 1)
+    {
+        scale = 1;
+    }
+
+    HDC hScreen = GetDC(NULL);
+    HDC hMem = CreateCompatibleDC(hScreen);
+    HBITMAP hBmp = CreateCompatibleBitmap(hScreen, BARGRAPH_WIDTH, BARGRAPH_HEIGHT);
+    HBITMAP hBmpOld = (HBITMAP)SelectObject(hMem, hBmp);
+
+    RECT rc = { 0, 0, BARGRAPH_WIDTH, BARGRAPH_HEIGHT };
+    HBRUSH hBrushBackground = CreateSolidBrush(RGB(0, 0, 0));
+    FillRect(hMem, &rc, hBrushBackground);
+    DeleteObject(hBrushBackground);
+
+    HPEN hPenNormal = CreatePen(PS_SOLID, 1, RGB(0, 120, 215));
+    HPEN hPenCurrent = CreatePen(PS_SOLID, 1, RGB(255, 60, 60));
+    HPEN hPenOld = (HPEN)SelectObject(hMem, hPenNormal);
+
+    for (int x = 0; x < BARGRAPH_WIDTH; ++x)
+    {
+        int yTop = BARGRAPH_HEIGHT - 1 - (BARGRAPH_HEIGHT - 1) * g_latencyMsBuf[x] / scale;
+        SelectObject(hMem, (x == pos) ? hPenCurrent : hPenNormal);
+        MoveToEx(hMem, x, BARGRAPH_HEIGHT - 1, NULL);
+        LineTo(hMem, x, yTop - 1); // LineTo does not draw endpoint, so bar also covers yTop
+    }
+
+    SelectObject(hMem, hPenOld);
+    DeleteObject(hPenNormal);
+    DeleteObject(hPenCurrent);
+    SelectObject(hMem, hBmpOld);
+    DeleteDC(hMem);
+    ReleaseDC(NULL, hScreen);
+
+    return hBmp;
+}
+
 static INT_PTR CALLBACK DialogBoxProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
 {
     UNREFERENCED_PARAMETER(lParam);
@@ -280,6 +326,14 @@ static INT_PTR CALLBACK DialogBoxProc(HWND hDlg, UINT message, WPARAM wParam, LP
             SetDlgItemInt(hDlg, IDC_STAT_DISCONTINUITIES, (UINT)g_discontinuityCounter, FALSE);
             SetDlgItemInt(hDlg, IDC_STAT_SILENCE, (UINT)g_silenceCounter, FALSE);
             SetDlgItemInt(hDlg, IDC_STAT_LATENCY_MAX, (UINT)g_latencyMsMax, FALSE);
+            SetDlgItemInt(hDlg, IDC_STAT_LATENCY_CURRENT, (UINT)g_latencyMsBuf[g_latencyMsBufPos], FALSE);
+
+            HBITMAP hBmpGraph = Statistics_CreateLatencyBargraph();
+            HBITMAP hBmpPrevious = (HBITMAP)SendDlgItemMessageW(hDlg, IDC_STAT_GRAPH, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)hBmpGraph);
+            if (hBmpPrevious) // static control does not free bitmap set by STM_SETIMAGE
+            {
+                DeleteObject(hBmpPrevious);
+            }
             return TRUE;
         }
         return FALSE;
@@ -300,6 +354,11 @@ static INT_PTR CALLBACK DialogBoxProc(HWND hDlg, UINT message, WPARAM wParam, LP
 
     case WM_DESTROY:
         KillTimer(hDlg, IDT_STATS_UPDATE);
+        HBITMAP hBmpGraph = (HBITMAP)SendDlgItemMessageW(hDlg, IDC_STAT_GRAPH, STM_GETIMAGE, IMAGE_BITMAP, 0);
+        if (hBmpGraph) // last graph bitmap
+        {
+            DeleteObject(hBmpGraph);
+        }
         g_hStatsDlg = NULL;
         return FALSE;
     }
