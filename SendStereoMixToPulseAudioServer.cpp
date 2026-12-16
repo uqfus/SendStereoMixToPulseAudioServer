@@ -28,6 +28,7 @@ NOTIFYICONDATA nid = { 0 };
 #define LATENCYMSBUFSIZE 128
 volatile int latencyMsBufPos = 0;
 volatile int latencyMsBuf[LATENCYMSBUFSIZE];
+volatile int g_transmittedPacketCounter = 0;
 volatile int g_discontinuityCounter = 0;
 volatile int g_silenceCounter = 0;
 volatile int g_latencyMsMax = 0;
@@ -215,6 +216,7 @@ static DWORD WINAPI StreamThread(LPVOID lpParam)
                             NotifyIcon_SetTipText(L"ERROR: pa_simple_write() failed: %S", pa_strerror(pa_error));
                             goto finish;
                         }
+                        g_transmittedPacketCounter = g_transmittedPacketCounter + 1;
                     }
                 }
                 pAudioCaptureClient->ReleaseBuffer(FramesToRead);
@@ -247,6 +249,7 @@ finish:
 
 static void Statistics_Reset(void)
 {
+    g_transmittedPacketCounter = 0;
     g_discontinuityCounter = 0;
     g_silenceCounter = 0;
     g_latencyMsMax = 0;
@@ -273,6 +276,7 @@ static INT_PTR CALLBACK DialogBoxProc(HWND hDlg, UINT message, WPARAM wParam, LP
         if (wParam == IDT_STATS_UPDATE)
         {
             SetDlgItemTextW(hDlg, IDC_STAT_STATUS, g_working ? L"Streaming." : L"Idle.");
+            SetDlgItemInt(hDlg, IDC_STAT_TRANSMITTED, (UINT)g_transmittedPacketCounter, FALSE);
             SetDlgItemInt(hDlg, IDC_STAT_DISCONTINUITIES, (UINT)g_discontinuityCounter, FALSE);
             SetDlgItemInt(hDlg, IDC_STAT_SILENCE, (UINT)g_silenceCounter, FALSE);
             SetDlgItemInt(hDlg, IDC_STAT_LATENCY_MAX, (UINT)g_latencyMsMax, FALSE);

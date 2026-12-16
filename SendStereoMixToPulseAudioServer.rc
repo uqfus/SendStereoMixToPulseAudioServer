@@ -5,20 +5,22 @@
 IDI_PULSEAUDIOICON      ICON                    "pulseaudio.ico"
 IDI_PULSEAUDIOICONGRAY  ICON                    "pulseaudiogray.ico"
 
-IDD_STATISTICS DIALOGEX 0, 0, 200, 102
+IDD_STATISTICS DIALOGEX 0, 0, 200, 114
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Statistics"
 FONT 9, "Segoe UI", 400, 0, 0x0
 BEGIN
     LTEXT "Pulseaudio server at",    IDC_STATIC,  7,  8, 186, 8
-    LTEXT "",                        IDC_STAT_SERVER, 7, 20, 186, 8, SS_ENDELLIPSIS
+    RTEXT "",                        IDC_STAT_SERVER, 7, 20, 186, 8, SS_ENDELLIPSIS
     LTEXT "Status:",                 IDC_STATIC,  7, 36,  95, 8
     RTEXT "",                        IDC_STAT_STATUS,   105, 36, 88, 8
-    LTEXT "Audio discontinuities:",  IDC_STATIC,  7, 48,  95, 8
-    RTEXT "",                        IDC_STAT_DISCONTINUITIES, 105, 48, 88, 8
-    LTEXT "Silent packets:",         IDC_STATIC,  7, 60,  95, 8
-    RTEXT "",                        IDC_STAT_SILENCE,         105, 60, 88, 8
-    LTEXT "Max latency, ms:",        IDC_STATIC,  7, 72,  95, 8
-    RTEXT "",                        IDC_STAT_LATENCY_MAX,     105, 72, 88, 8
-    DEFPUSHBUTTON "Close", IDCANCEL, 143, 81, 50, 14
+    LTEXT "Transmitted packets:",    IDC_STATIC,  7, 48,  95, 8
+    RTEXT "",                        IDC_STAT_TRANSMITTED,     105, 48, 88, 8
+    LTEXT "Audio discontinuities:",  IDC_STATIC,  7, 60,  95, 8
+    RTEXT "",                        IDC_STAT_DISCONTINUITIES, 105, 60, 88, 8
+    LTEXT "Silent packets:",         IDC_STATIC,  7, 72,  95, 8
+    RTEXT "",                        IDC_STAT_SILENCE,         105, 72, 88, 8
+    LTEXT "Max latency, ms:",        IDC_STATIC,  7, 84,  95, 8
+    RTEXT "",                        IDC_STAT_LATENCY_MAX,     105, 84, 88, 8
+    DEFPUSHBUTTON "Close", IDCANCEL, 143, 93, 50, 14
 END
