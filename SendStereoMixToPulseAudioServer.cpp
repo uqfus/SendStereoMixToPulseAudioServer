@@ -26,8 +26,8 @@ HICON g_PULSEAUDIOICON;
 HICON g_PULSEAUDIOICONGRAY;
 NOTIFYICONDATA nid = { 0 };
 #define LATENCYMSBUFSIZE 128
-volatile int latencyMsBufPos = 0;
-volatile int latencyMsBuf[LATENCYMSBUFSIZE];
+volatile int g_latencyMsBufPos = 0;
+volatile int g_latencyMsBuf[LATENCYMSBUFSIZE];
 volatile int g_transmittedPacketCounter = 0;
 volatile int g_discontinuityCounter = 0;
 volatile int g_silenceCounter = 0;
@@ -202,11 +202,11 @@ static DWORD WINAPI StreamThread(LPVOID lpParam)
                         if (latency == (pa_usec_t)-1)
                         {
                         } else {
-                            latencyMsBufPos = (latencyMsBufPos + 1) % LATENCYMSBUFSIZE;
-                            latencyMsBuf[latencyMsBufPos] = latency / 1000; // us to ms
-                            if (latencyMsBuf[latencyMsBufPos] > g_latencyMsMax)
+                            g_latencyMsBufPos = (g_latencyMsBufPos + 1) % LATENCYMSBUFSIZE;
+                            g_latencyMsBuf[g_latencyMsBufPos] = latency / 1000; // us to ms
+                            if (g_latencyMsBuf[g_latencyMsBufPos] > g_latencyMsMax)
                             {
-                                g_latencyMsMax = latencyMsBuf[latencyMsBufPos];
+                                g_latencyMsMax = g_latencyMsBuf[g_latencyMsBufPos];
                             }
                         }
                         UINT32 BufferSize = FramesToRead * WaveCaptureFormat.nBlockAlign;
@@ -253,10 +253,10 @@ static void Statistics_Reset(void)
     g_discontinuityCounter = 0;
     g_silenceCounter = 0;
     g_latencyMsMax = 0;
-    latencyMsBufPos = 0;
+    g_latencyMsBufPos = 0;
     for (int i = 0; i < LATENCYMSBUFSIZE; ++i)
     {
-        latencyMsBuf[i] = 0;
+        g_latencyMsBuf[i] = 0;
     }
 }
 
