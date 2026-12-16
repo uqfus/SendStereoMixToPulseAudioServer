@@ -55,6 +55,8 @@ SendStereoMixToPulseAudioServer.exe <server-name-or-ip>
 ```
 Streaming should start immediately.
 Use tray icon to stop streaming and exit.
+Use tray icon Statistics... to watch the PulseAudio server address, streaming status,
+audio discontinuities, silent packets and max latency (updated every 300 ms).
 
 To add/remove utility to Windows autostart use AddToAutostart.bat. Run AddToAutostart.bat -h for usage info.
 

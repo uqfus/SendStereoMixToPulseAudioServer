@@ -17,6 +17,8 @@
 
 HINSTANCE g_hInst;
 char g_PulseAudioServerAddress[100];
+WCHAR g_szServerAddressW[100] = L"";
+HWND g_hStatsDlg = NULL;
 volatile BOOL g_working = TRUE;
 LPCWSTR g_szTitle = L"Send StereoMix to Pulseaudio server";
 LPCWSTR g_szWindowClass = L"SendStereoMixToPulseAudioServer";
@@ -243,6 +245,71 @@ finish:
     return 0;
 }
 
+static void Statistics_Reset(void)
+{
+    g_discontinuityCounter = 0;
+    g_silenceCounter = 0;
+    g_latencyMsMax = 0;
+    latencyMsBufPos = 0;
+    for (int i = 0; i < LATENCYMSBUFSIZE; ++i)
+    {
+        latencyMsBuf[i] = 0;
+    }
+}
+
+static INT_PTR CALLBACK DialogBoxProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    UNREFERENCED_PARAMETER(lParam);
+    switch (message)
+    {
+    case WM_INITDIALOG:
+        g_hStatsDlg = hDlg;
+        SetDlgItemTextW(hDlg, IDC_STAT_SERVER, g_szServerAddressW); // constant for process lifetime
+        SetTimer(hDlg, IDT_STATS_UPDATE, 300, NULL);
+        SendMessage(hDlg, WM_TIMER, IDT_STATS_UPDATE, 0); // fill fields without waiting 300 ms
+        return TRUE;
+
+    case WM_TIMER:
+        if (wParam == IDT_STATS_UPDATE)
+        {
+            // "Streaming." / "Idle." - same wording as the tray icon tip
+            LPCWSTR pszStatus = g_working ? L"Streaming." : L"Idle.";
+            WCHAR szPrev[16] = { 0 };
+            if (GetDlgItemTextW(hDlg, IDC_STAT_STATUS, szPrev, _countof(szPrev)) == 0
+                || wcscmp(szPrev, pszStatus) != 0)
+            {
+                SetDlgItemTextW(hDlg, IDC_STAT_STATUS, pszStatus); // touch the control only on change
+            }
+
+            SetDlgItemInt(hDlg, IDC_STAT_DISCONTINUITIES, (UINT)g_discontinuityCounter, FALSE);
+            SetDlgItemInt(hDlg, IDC_STAT_SILENCE, (UINT)g_silenceCounter, FALSE);
+            SetDlgItemInt(hDlg, IDC_STAT_LATENCY_MAX, (UINT)g_latencyMsMax, FALSE);
+            return TRUE;
+        }
+        return FALSE;
+
+    case WM_COMMAND: // Close button and Esc
+        if (LOWORD(wParam) == IDCANCEL)
+        {
+            KillTimer(hDlg, IDT_STATS_UPDATE);
+            EndDialog(hDlg, IDCANCEL);
+            return TRUE;
+        }
+        return FALSE;
+
+    case WM_CLOSE: // caption close button
+        KillTimer(hDlg, IDT_STATS_UPDATE);
+        EndDialog(hDlg, 0);
+        return TRUE;
+
+    case WM_DESTROY:
+        KillTimer(hDlg, IDT_STATS_UPDATE);
+        g_hStatsDlg = NULL;
+        return FALSE;
+    }
+    return FALSE;
+}
+
 static LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
     static HMENU hPopupMenu;
@@ -253,6 +320,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM l
         hPopupMenu = CreatePopupMenu();
         AppendMenu(hPopupMenu, MF_STRING, IDM_STARTSTREAMING, L"Start streaming");
         AppendMenu(hPopupMenu, MF_SEPARATOR, 0, NULL);
+        AppendMenu(hPopupMenu, MF_STRING, IDM_STATISTICS, L"Statistics...");
         AppendMenu(hPopupMenu, MF_STRING, IDM_EXIT, L"Exit Program");
         SendMessage(hWnd, WM_COMMAND, IDM_STARTSTREAMING, 0); // Autostart streaming
         break;
@@ -276,6 +344,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM l
                 CloseHandle(hStreamingThread);
                 hStreamingThread = NULL;
             }
+            Statistics_Reset();
             g_working = TRUE;
             hStreamingThread = CreateThread(NULL, 0, StreamThread, NULL, 0, NULL);
             if (hStreamingThread == NULL)
@@ -291,8 +360,23 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM l
             g_working = FALSE;
             ModifyMenu(hPopupMenu, 0, MF_BYPOSITION | MF_STRING, IDM_STARTSTREAMING, L"Start streaming");
             break;
+        case IDM_STATISTICS:
+            // Statistics dialog modal loop also dispatches tray icon messages,
+            // so a second click can get here while the dialog is still open.
+            if (g_hStatsDlg != NULL)
+            {
+                SetForegroundWindow(g_hStatsDlg);
+                break;
+            }
+            DialogBoxParam(g_hInst, MAKEINTRESOURCE(IDD_STATISTICS), hWnd, DialogBoxProc, 0);
+            break;
         case IDM_EXIT:
             g_working = FALSE;
+            if (g_hStatsDlg != NULL) // close dialog, so its timer cannot fire during shutdown
+            {
+                EndDialog(g_hStatsDlg, 0);
+                g_hStatsDlg = NULL;
+            }
             WaitForSingleObject(hStreamingThread, 10'000); // wait thread exit max 10s
             CloseHandle(hStreamingThread);
             DestroyMenu(hPopupMenu);
@@ -328,6 +412,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         MessageBox(NULL, L"Error!\nUsage : SendStereoMixToPulseAudioServer.exe Name/IP", g_szTitle, MB_ICONERROR);
         return -1;
     }
+    wcsncpy_s(g_szServerAddressW, _countof(g_szServerAddressW), lpCmdLine, _TRUNCATE);
     wcstombs_s(NULL, g_PulseAudioServerAddress, sizeof(g_PulseAudioServerAddress), lpCmdLine, sizeof(g_PulseAudioServerAddress) - 1);
 
     g_PULSEAUDIOICON     = LoadIcon(g_hInst, MAKEINTRESOURCE(IDI_PULSEAUDIOICON));
