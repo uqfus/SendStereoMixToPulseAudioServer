@@ -1,6 +1,6 @@
 @echo off
-setlocal
 
+setlocal
 set "APPNAME=SendStereoMixToPulseAudioServer.exe"
 set "APPEXE=%~dp0%APPNAME%"
 set "REGISTERYRUNKEY=HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run"
@@ -20,7 +20,7 @@ if not exist "%APPEXE%" goto :noexe
 
 set "SERVER=%~1"
 echo [INFO] Pinging server: %SERVER%
-ping -n 1 -w 1000 %SERVER% >nul 2>&1
+ping -n 1 -w 3000 %SERVER% >nul 2>&1
 if errorlevel 1 goto :badping
 
 set "REGDATA=\"%APPEXE%\" %SERVER%"
@@ -55,7 +55,7 @@ exit /b 0
 :show
 set "SAVED="
 for /f "tokens=1,2,*" %%a in ('reg query "%REGISTERYRUNKEY%" /v "%APPNAME%" 2^>nul ^| findstr /i /c:"REG_"') do set "SAVED=%%c"
-if not defined SAVED (echo [OK] No autostart entry found.) else (echo [OK] Autostart entry:&echo      %SAVED%)
+if not defined SAVED (echo [INFO] No autostart entry found.) else (echo [OK] Autostart entry:&echo      %SAVED%)
 exit /b 0
 
 :remove

@@ -16,13 +16,16 @@
 #pragma comment(lib, "mfplat.lib") // Media Foundation WASAPI
 
 HINSTANCE g_hInst;
-char g_PulseAudioServer[100];
+char g_PulseAudioServerAddress[100];
 volatile BOOL g_working = TRUE;
 LPCWSTR g_szTitle = L"Send StereoMix to Pulseaudio server";
 LPCWSTR g_szWindowClass = L"SendStereoMixToPulseAudioServer";
 HICON g_PULSEAUDIOICON;
 HICON g_PULSEAUDIOICONGRAY;
 NOTIFYICONDATA nid = { 0 };
+#define LATENCYMSBUFSIZE 128
+volatile int latencyMsPos = 0;
+volatile int latencyMsBuf[LATENCYBUFSIZE];
 
 static BOOL NotifyIcon_SetTipText(CONST WCHAR *format, ...)
 {
@@ -126,7 +129,7 @@ static DWORD WINAPI StreamThread(LPVOID lpParam)
     ss.rate = WaveCaptureFormat.nSamplesPerSec;
     ss.channels = (uint8_t)WaveCaptureFormat.nChannels;
 
-    if (!(s = pa_simple_new(g_PulseAudioServer, "SendStereoMixToPulseAudioServer.exe", PA_STREAM_PLAYBACK,
+    if (!(s = pa_simple_new(g_PulseAudioServerAddress, "SendStereoMixToPulseAudioServer.exe", PA_STREAM_PLAYBACK,
         NULL, "StereoMix", &ss, NULL, NULL, &pa_error)))
     {
         NotifyIcon_SetTipText(L"ERROR: pa_simple_new() failed: %S", pa_strerror(pa_error));
@@ -135,7 +138,7 @@ static DWORD WINAPI StreamThread(LPVOID lpParam)
 
     GOTO_IF_FAILED_UPDATE_TIP(pAudioClient->Start(), finish);
 
-    NotifyIcon_SetTipText(L"Connected to Pulseaudio@%S.\nStreaming.", g_PulseAudioServer);
+    NotifyIcon_SetTipText(L"Connected to Pulseaudio@%S.\nStreaming.", g_PulseAudioServerAddress);
     NotifyIcon_SetIcon(g_PULSEAUDIOICON);
 
     while (g_working)
@@ -172,12 +175,12 @@ static DWORD WINAPI StreamThread(LPVOID lpParam)
             {
                 if (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)
                 {
-                    // TODO: statistic
+                    // TODO: statistic g_discontinuityCounter
                 }
 
                 if (flags & AUDCLNT_BUFFERFLAGS_SILENT)
                 {
-                    // TODO: statistic
+                    // TODO: statistic g_silenceCounter
                 }
                 else
                 {
@@ -189,6 +192,13 @@ static DWORD WINAPI StreamThread(LPVOID lpParam)
                     }
                     else
                     {
+                        pa_usec_t latency = pa_simple_get_latency(s, &pa_error);
+                        if (latency == (pa_usec_t)-1)
+                        {
+                        } else {
+                            latencyMsPos = (latencyMsPos + 1) % LATENCYMSBUFSIZE;
+                            latencyMsBuf[latencyMsPos] = latency / 1000; // us to ms
+                        }
                         UINT32 BufferSize = FramesToRead * WaveCaptureFormat.nBlockAlign;
                         // pa_simple_write - is blocking until all data has been transmitted
                         if (pa_simple_write(s, pData, (size_t)BufferSize, &pa_error) < 0)
@@ -203,7 +213,8 @@ static DWORD WINAPI StreamThread(LPVOID lpParam)
             hr = pAudioCaptureClient->GetNextPacketSize(&FramesInNextPacket);
         }
     }
-
+    // Make sure that every single sample was played. Error handling does not matter.
+    pa_simple_drain(s, &pa_error);
     NotifyIcon_SetTipText(L"Idle.");
 finish:
     if (pAudioClient) pAudioClient->Stop();
@@ -310,7 +321,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         MessageBox(NULL, L"Error!\nUsage : SendStereoMixToPulseAudioServer.exe Name/IP", g_szTitle, MB_ICONERROR);
         return -1;
     }
-    wcstombs_s(NULL, g_PulseAudioServer, sizeof(g_PulseAudioServer), lpCmdLine, sizeof(g_PulseAudioServer) - 1);
+    wcstombs_s(NULL, g_PulseAudioServerAddress, sizeof(g_PulseAudioServerAddress), lpCmdLine, sizeof(g_PulseAudioServerAddress) - 1);
 
     g_PULSEAUDIOICON     = LoadIcon(g_hInst, MAKEINTRESOURCE(IDI_PULSEAUDIOICON));
     g_PULSEAUDIOICONGRAY = LoadIcon(g_hInst, MAKEINTRESOURCE(IDI_PULSEAUDIOICONGRAY));
