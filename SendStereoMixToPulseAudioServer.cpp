@@ -132,13 +132,25 @@ static DWORD WINAPI StreamThread(LPVOID lpParam)
     GOTO_IF_FAILED_UPDATE_TIP(pAudioClient->SetEventHandle(hCaptureReady), finish);
 
     // PulseAudio Sample format to use
-    pa_sample_spec ss;
-    ss.format = PA_SAMPLE_S16LE;
-    ss.rate = WaveCaptureFormat.nSamplesPerSec;
-    ss.channels = (uint8_t)WaveCaptureFormat.nChannels;
+    pa_sample_spec spec;
+    spec.format = PA_SAMPLE_S16LE;
+    spec.rate = WaveCaptureFormat.nSamplesPerSec;
+    spec.channels = (uint8_t)WaveCaptureFormat.nChannels;
+
+    // Windows audio engine runs with a periodicity of 10ms by default.
+    // so minreq is set to 10ms
+    // Audio lag less than 40ms is generally unnoticed 
+    // We need HW buf 30ms + 10ms for WASAPI and network data transfer
+    // If tlength is set to 80ms and minreq is set to 10ms
+    // Pulseaudio server sets HW buf to (80-10*2)/2 = 30ms
+    pa_buffer_attr attr;
+    attr.maxlength = (uint32_t) -1;
+    attr.tlength = pa_usec_to_bytes(80000, &spec);
+    attr.prebuf = (uint32_t) -1;
+    attr.minreq = pa_usec_to_bytes(10000, &spec);
 
     if (!(s = pa_simple_new(g_PulseAudioServerAddress, "SendStereoMixToPulseAudioServer.exe", PA_STREAM_PLAYBACK,
-        NULL, "StereoMix", &ss, NULL, NULL, &pa_error)))
+        NULL, "StereoMix", &spec, NULL, &attr, &pa_error)))
     {
         NotifyIcon_SetTipText(L"ERROR: pa_simple_new() failed: %S", pa_strerror(pa_error));
         goto finish;
